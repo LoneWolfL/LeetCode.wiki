@@ -1,3 +1,3 @@
-* # [Home](./)
+* [Home](./)
 
-* # [Test](./Test)
+* [Test](./Test)
