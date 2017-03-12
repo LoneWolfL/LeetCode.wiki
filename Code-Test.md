@@ -54,3 +54,4 @@
             cout<<ans[i]<<' ';
     }
 [An new test.](#an-new-test)
+[This is a test!](#this-is-a-test)
