@@ -53,4 +53,4 @@
         for (size_t i=0;i<ans.size();i++)
             cout<<ans[i]<<' ';
     }
-[An new test.](#an-new-test.)
+[An new test.](#an-new-test)
