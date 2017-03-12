@@ -1,2 +1,2 @@
 #Welcome to the LeetCode wiki!
-##This is my fist [Test](./Test).
+##This is my fist [Code Test](./Code Test).
