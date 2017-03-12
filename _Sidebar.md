@@ -1,3 +1,3 @@
-# * [**Home**](https://github.com/LoneWolfL/LeetCode/wiki)
+* # [Home](./)
 
-# * [**Test**](https://github.com/LoneWolfL/LeetCode/wiki/Test)
+* # [Test](./Test)
