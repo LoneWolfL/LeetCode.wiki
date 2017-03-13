@@ -1,3 +1,39 @@
 #Welcome to the LeetCode wiki!
-##This is my fist [Code Test](./Code Test).
+##This is my fist [Code Test](./Code Test).  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
 [Welcome](./#welcome-to-the-leetcode-wiki)
