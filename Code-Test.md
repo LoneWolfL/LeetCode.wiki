@@ -53,5 +53,44 @@
         for (size_t i=0;i<ans.size();i++)
             cout<<ans[i]<<' ';
     }
-[An new test.](#an-new-test)
-[This is a test!](#this-is-a-test)
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1  
+1
+[An new test.](./#an-new-test)  
+[This is a test](./#this-is-a-test)  
+
+[An new test.](#an-new-test)  
+[This is a test!](#this-is-a-test)  
