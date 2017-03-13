@@ -88,9 +88,9 @@
 1  
 1  
 1  
-1
-[An new test.](./#an-new-test)  
-[This is a test](./#this-is-a-test)  
+1  
+[An new test.](./Code-Test#an-new-test)  
+[This is a test](./Code-Test#this-is-a-test)  
 
 [An new test.](#an-new-test)  
 [This is a test!](#this-is-a-test)  
