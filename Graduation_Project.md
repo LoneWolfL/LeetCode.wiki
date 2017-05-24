@@ -175,7 +175,7 @@ GNU工具链是一个包含了由GNU计划所产生的各种编程工具的集�
 
 本单元测试框架需要实现对待测试单元及对应的测试用例执行单元测试并输出单元测试报告。整个系统包括驱动函数模块，异常断言模块以及桩函数模块。系统启动后，由驱动函数模块控制各个测试用例依次执行创建测试环境、执行测试用例以及清除测试环境各个测试执行过程。而异常断言模块则在执行单元测试的过程中对被测试单元进行监听，捕获测试过程中出现的异常错误。此外，桩函数模块则在驱动函数模块执行创建测试环境后，根据测试用例创建被测试单元所需的Mock Object以及参数检查事件，从而实现C语言版Mock Object机制及参数检查机制。本单元测试框架整体系统功能模块图如下。
 
-[系统功能模块结构图](./系统功能模块结构图.png)
+[系统功能模块结构图](.#系统功能模块结构图.png)
 
 // 4.2 驱动函数模块
 
@@ -193,7 +193,7 @@ GNU工具链是一个包含了由GNU计划所产生的各种编程工具的集�
 
 单元测试开始后，首先进行的是创建单元测试环境。随后，根据测试开发人员编写的测试用例，先加载并设置预期的Mock值和参数值以用于Mock Object和参数检查。在完成加载及设置工作后，再执行被测试单元并将结果与预期结果进行断言。在执行被测试单元的过程中，如果调用了外部依赖函数，则由桩函数模块对应的桩函数进行响应。对应的桩函数响应后，先对传入参数进行检查，再返回对应的Mock值。与此同时，异常断言模块对整个被测试单元的执行过程进行监听。如果异常断言模块捕获到任意异常，将转入单元测试失败处理。被测试单元执行完毕后，单元测试框架将对内存泄漏进行检查，如果产生内存泄漏则进入单元测试失败处理，否则进入单元测试成功处理。最终，在单元测试成功处理或者失败处理结束后，单元测试框架会清除单元测试环境，并生成单元测试报告，完成整个单元测试过程。本单元测试框架整体系统流程图如下。
 
-[系统流程图](./系统流程图.png)
+[系统流程图](.#系统流程图.png)
 
 / 5 系统实现
 
@@ -307,11 +307,11 @@ int _run_test(const char * const function_name,  const UnitTestFunction Function
 使用`mock_assert()`函数取代`assert()`函数需要在待测试单元的代码所在文件中加入以下预处理代码。
 
 ``` C
-/if UNIT_TESTING
+#if UNIT_TESTING
 extern void mock_assert(const int result, const char* const expression, const char * const file, const int line);
-/undef assert
-/define assert(expression) mock_assert((int)(expression), /expression, __FILE__, __LINE__);
-/endif // UNIT_TESTING
+#undef assert
+#define assert(expression) mock_assert((int)(expression), #expression, __FILE__, __LINE__);
+#endif // UNIT_TESTING
 ```
 
 在以上预处理代码中，通过宏定义，将`assert()`重定义为`mock_assert()`，从而实现对`assert()`的取代。而`mock_assert()`的实现如下。
@@ -355,20 +355,20 @@ void assert_not_in_set(const void * const value, const void *values[], const siz
 使用内存操作监测模块需要在待测试单元的代码所在文件中加入以下预处理代码。
 
 ``` C
-/if UNIT_TESTING
+#if UNIT_TESTING
 extern void* _test_malloc(const size_t size, const char* file, const int line);
 extern void* _test_calloc(const size_t number_of_elements, const size_t size,  const char* file, const int line);
 extern void _test_free(void* const ptr, const char* file, const int line);
-/define malloc(size) _test_malloc(size, __FILE__, __LINE__)
-/define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
-/define free(ptr) _test_free(ptr, __FILE__, __LINE__)
-/endif // UNIT_TESTING
+#define malloc(size) _test_malloc(size, __FILE__, __LINE__)
+#define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
+#define free(ptr) _test_free(ptr, __FILE__, __LINE__)
+#endif // UNIT_TESTING
 ```
 
 在以上预处理代码中，通过宏定义，将自定义的`test_malloc()`、`test_calloc()`和`test_free()`三个函数分别取代`malloc()`、`calloc()`和`free()`三个函数，从而实现对内存操作的监测。在`test_malloc()`的实现中，先取消原本的宏定义，使用`malloc()`函数为内存块信息记录结构`MallocBlockInfo`和申请的内存块申请一块足够大的内存块空间。这块内存块的首部用于存放`MallocBlockInfo`结构，尾部用于存放申请的内存块。获得足够大的内存块后，计算出申请的内存块起始位置并在内存块前后填充标志字符。最后再将这块空间中首部初始化为`MallocBlockInfo`结构，并插入到内存块链表中。以下是`test_malloc()`的实现。
 
 ``` C
-/undef malloc
+#undef malloc
 void* _test_malloc(const size_t size, const char* file, const int line) {
     char* ptr;
     MallocBlockInfo *block_info;
@@ -392,13 +392,13 @@ void* _test_malloc(const size_t size, const char* file, const int line) {
     list_add(block_list, &block_info->node);
     return ptr;
 }
-/define malloc test_malloc
+#define malloc test_malloc
 ```
 
 而在`test_free()`的实现中，先取消原本的宏定义，再进行内存越界检查，最后从内存块链表中删去这个节点，并释放该内存块。
 
 ``` C
-/undef free
+#undef free
 void _test_free(void* const ptr, const char* file, const int line) {
     unsigned int i;
     char *block = (char*)ptr;
@@ -415,8 +415,7 @@ void _test_free(void* const ptr, const char* file, const int line) {
                 const char diff = guard[j] - MALLOC_GUARD_PATTERN;
                 if (diff) {
                     print_error(
-                        "Guard block of 0x%08x size=%d allocated by "
-                        SOURCE_LOCATION_FORMAT " at 0x%08x is corrupt\n",
+                        "Guard block of 0x%08x size=%d allocated by " SOURCE_LOCATION_FORMAT " at 0x%08x is corrupt\n",
                         (size_t)ptr, block_info->size,
                         block_info->location.file, block_info->location.line,
                         (size_t)&guard[j]);
@@ -430,7 +429,7 @@ void _test_free(void* const ptr, const char* file, const int line) {
     memset(block, MALLOC_FREE_PATTERN, block_info->allocated_size);
     free(block);
 }
-/define free test_free
+#define free test_free
 ```
 
 // 5.4 桩函数模块的实现
@@ -577,24 +576,24 @@ void test(void **state) {
 为演示本单元测试框架的功能，故编写一些待测试单元用于演示。
 
 ``` C
-/include <assert.h>
-/include <malloc.h>
-/include <stdio.h>
-/include <stdlib.h>
-/include <string.h>
+#include <assert.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-/if UNIT_TESTING
+#if UNIT_TESTING
 extern void mock_assert(const int result, const char* const expression, const char * const file, const int line);
-/undef assert
-/define assert(expression) mock_assert((int)(expression), /expression, __FILE__, __LINE__);
+#undef assert
+#define assert(expression) mock_assert((int)(expression), #expression, __FILE__, __LINE__);
 
 extern void* _test_malloc(const size_t size, const char* file, const int line);
 extern void* _test_calloc(const size_t number_of_elements, const size_t size,  const char* file, const int line);
 extern void _test_free(void* const ptr, const char* file, const int line);
-/define malloc(size) _test_malloc(size, __FILE__, __LINE__)
-/define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
-/define free(ptr) _test_free(ptr, __FILE__, __LINE__)
-/endif
+#define malloc(size) _test_malloc(size, __FILE__, __LINE__)
+#define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
+#define free(ptr) _test_free(ptr, __FILE__, __LINE__)
+#endif
 
 int add(int a, int b);
 int subtract(int a, int b);
@@ -629,11 +628,11 @@ int pow2(int a) {
 为对上方待测试代码进行测试，编写了下方测试代码。
 
 ``` C
-/include <stdarg.h>
-/include <stddef.h>
-/include <setjmp.h>
-/include "cmockery.h"
-/include <stdio.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+#include "cmockery.h"
+#include <stdio.h>
 
 extern int add(int a, int b);
 extern int subtract(int a, int b);
@@ -690,15 +689,15 @@ int main(int argc, char* argv[]) {
 
 在Windows 10下，使用Visual Studio Community 2017进行单元测试。首先创建解决方案`CTest`，在解决方案`CTest`下创建静态链接库项目`CTest`以及控制台项目`Calculator`，并在控制台项目`Calculator`中将静态链接库项目`CTest`添加为引用。然后将所需文件`Calculator.c`和`Calculator_test.c`添加到控制台项目`Calculator`中，将`ctest.c`和`ctest.h`添加到静态链接库项目`CTest`中。添加完成后，解决方案目录如图所示。
 
-[解决方案文件目录](./解决方案文件目录.png)
+[解决方案文件目录](.#解决方案文件目录.png)
 
-添加完成后，分别修改项目预编译项。在项目属性页中，选择“配置属性”——“C/C++”——“预处理器”。在“预处理器定义”中添加预编译选项`UNIT_TESTING`。添加完成后如图所示。
+添加完成后，分别修改项目预编译项。在项目属性页中，选择“配置属性”——“C#C++”——“预处理器”。在“预处理器定义”中添加预编译选项`UNIT_TESTING`。添加完成后如图所示。
 
-[预编译选项UNIT_TESTING](./预编译选项UNIT_TESTING.png)
+[预编译选项UNIT_TESTING](.#预编译选项UNIT_TESTING.png)
 
 在添加预编译选项完成后即可编译运行。本单元测试框架进行单元测试后，将测试结构输出到控制台。控制台输出效果如图所示。
 
-[控制台效果](./控制台效果.png)
+[控制台效果](.#控制台效果.png)
 
 控制台输出结果如下。
 
@@ -725,9 +724,9 @@ test_pow2: Test completed successfully.
 
 // 6.4 在Ubuntu 16.04下进行单元测试
 
-在Ubuntu 16.04下，使用GCC对单元测试框架和单元测试代码进行编译。首先创建文件夹`CTest/`，将所需文件`Calculator.c`、`Calculator_test.c`、`ctest.c`和`ctest.h`拷贝到文件夹`CTest/`中。拷贝完毕后文件目录如图所示。
+在Ubuntu 16.04下，使用GCC对单元测试框架和单元测试代码进行编译。首先创建文件夹`CTest#`，将所需文件`Calculator.c`、`Calculator_test.c`、`ctest.c`和`ctest.h`拷贝到文件夹`CTest#`中。拷贝完毕后文件目录如图所示。
 
-[文件目录](./文件目录.png)
+[文件目录](.#文件目录.png)
 
 拷贝完毕后，使用如下命令创建静态链接库。
 
@@ -738,7 +737,7 @@ ar -r libctest.a ctest.o
 
 运行完结果如图。
 
-[创建静态链接库](./创建静态链接库.png)
+[创建静态链接库](.#创建静态链接库.png)
 
 然后，使用如下命令编译单元测试代码并与静态链接库链接生成可执行文件`ctest`。
 
@@ -749,7 +748,7 @@ gcc Calculator.c Calculator_test.c libctest.a -L./ -DUNIT_TESTING -w -o ctest
 
 运行可执行文件`ctest`，结果如图。
 
-[Terminal效果](./Terminal效果.png)
+[Terminal效果](.#Terminal效果.png)
 
 与Windows 10下运行结果一致，五个测试用例中，仅有`test_subtract`失败，与预期单元测试结果相同。
 
