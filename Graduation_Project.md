@@ -211,10 +211,10 @@ GNU工具链是一个包含了由GNU计划所产生的各种编程工具的集�
 
 ``` C
 typedef struct ListNode {
-	const void *value;
-	int refcount;
-	struct ListNode *next;
-	struct ListNode *prev;
+    const void *value;
+    int refcount;
+    struct ListNode *next;
+    struct ListNode *prev;
 } ListNode;
 
 static ListNode* list_initialize(ListNode * const node);
@@ -255,10 +255,10 @@ void setup_test(const char *test_name) {
 
 ``` C
 void teardown_testing(const char *test_name) {
-	list_free(&global_function_result_map_head, free_symbol_map_value,(void*)0);
-	initialize_source_location(&global_last_mock_value_location);
-	list_free(&global_function_parameter_map_head, free_symbol_map_value,(void*)1);
-	initialize_source_location(&global_last_parameter_location);
+    list_free(&global_function_result_map_head, free_symbol_map_value,(void*)0);
+    initialize_source_location(&global_last_mock_value_location);
+    list_free(&global_function_parameter_map_head, free_symbol_map_value,(void*)1);
+    initialize_source_location(&global_last_parameter_location);
 }
 ```
 
@@ -318,14 +318,14 @@ extern void mock_assert(const int result, const char* const expression, const ch
 
 ``` C
 void mock_assert(const int result, const char* const expression, const char* const file, const int line) {
-	if (!result) {
-		if (global_expecting_assert) {
-			longjmp(global_expect_assert_env, (int)expression);
-		} else {
-			print_error("ASSERT: %s\n", expression);
-			_fail(file, line);
-		}
-	}
+    if (!result) {
+        if (global_expecting_assert) {
+            longjmp(global_expect_assert_env, (int)expression);
+        } else {
+            print_error("ASSERT: %s\n", expression);
+            _fail(file, line);
+        }
+    }
 }
 ```
 
@@ -455,28 +455,28 @@ void will_return(const char * const function_name, const char * const file, cons
 
 ``` C
 void* mock(const char * const function, const char* const file, const int line) {
-	void *result;
-	const int rc = get_symbol_value(&global_function_result_map_head, &function, 1, &result);
-	if (rc) {
-		SymbolValue * const symbol = result;
-		void * const value = (void*)symbol->value;
-		global_last_mock_value_location = symbol->location;
-		if (rc == 1) {
-			free(symbol);
-		}
-		return value;
-	} else {
-		print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to mock function %s\n", file, line, function);
-		if (source_location_is_set(&global_last_mock_value_location)) {
-			print_error("Previously returned mock value was declared at " SOURCE_LOCATION_FORMAT "\n",
-			            global_last_mock_value_location.file,
-			            global_last_mock_value_location.line);
-		} else {
-			print_error("There were no previously returned mock values for this test.\n");
-		}
-		exit_test(1);
-	}
-	return NULL;
+    void *result;
+    const int rc = get_symbol_value(&global_function_result_map_head, &function, 1, &result);
+    if (rc) {
+        SymbolValue * const symbol = result;
+        void * const value = (void*)symbol->value;
+        global_last_mock_value_location = symbol->location;
+        if (rc == 1) {
+            free(symbol);
+        }
+        return value;
+    } else {
+        print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to mock function %s\n", file, line, function);
+        if (source_location_is_set(&global_last_mock_value_location)) {
+            print_error("Previously returned mock value was declared at " SOURCE_LOCATION_FORMAT "\n",
+                        global_last_mock_value_location.file,
+                        global_last_mock_value_location.line);
+        } else {
+            print_error("There were no previously returned mock values for this test.\n");
+        }
+        exit_test(1);
+    }
+    return NULL;
 }
 ```
 
@@ -517,41 +517,41 @@ void expect_any(const char* const function, const char* const parameter, const c
 
 ``` C
 void check_expected(const char * const function_name, const char * const parameter_name, const char* file, const int line, const void* value) {
-	void *result;// 存储参数检查事件
-	const char* symbols[] = {function_name, parameter_name};
-	// 获取设置的参数值，及参数检查事件
-	const int rc = get_symbol_value(&global_function_parameter_map_head, symbols, 2, &result);
-	if (!rc)
-	{
-		// 获取设置的参数值失败
-		print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to check parameter %s of function %s\n", file, line,
-		            parameter_name, function_name);
-		if (source_location_is_set(&global_last_parameter_location)) {
-			print_error("Previously declared parameter value was declared at " SOURCE_LOCATION_FORMAT "\n",
-			            global_last_parameter_location.file,
-			            global_last_parameter_location.line);
-		} else {
-			print_error("There were no previously declared parameter values for this test.\n");
-		}
-		exit_test(1);
-	}
+    void *result;// 存储参数检查事件
+    const char* symbols[] = {function_name, parameter_name};
+    // 获取设置的参数值，及参数检查事件
+    const int rc = get_symbol_value(&global_function_parameter_map_head, symbols, 2, &result);
+    if (!rc)
+    {
+        // 获取设置的参数值失败
+        print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to check parameter %s of function %s\n", file, line,
+                    parameter_name, function_name);
+        if (source_location_is_set(&global_last_parameter_location)) {
+            print_error("Previously declared parameter value was declared at " SOURCE_LOCATION_FORMAT "\n",
+                        global_last_parameter_location.file,
+                        global_last_parameter_location.line);
+        } else {
+            print_error("There were no previously declared parameter values for this test.\n");
+        }
+        exit_test(1);
+    }
 
-	// 获得设置的参数值成功
-	CheckParameterEvent * const check = (CheckParameterEvent*)result;
-	int check_succeeded;
-	global_last_parameter_location = check->location;
-	check_succeeded = check->check_value(value, check->check_value_data);
-	if (rc == 1) {
-		free(check);
-	}
-	if (!check_succeeded) {
-		print_error("ERROR: Check of parameter %s, function %s failed\n"
-			        "Expected parameter declared at "SOURCE_LOCATION_FORMAT "\n",
-			        parameter_name, function_name,
-			        global_last_parameter_location.file,
-			        global_last_parameter_location.line);
-		_fail(file, line);
-	}
+    // 获得设置的参数值成功
+    CheckParameterEvent * const check = (CheckParameterEvent*)result;
+    int check_succeeded;
+    global_last_parameter_location = check->location;
+    check_succeeded = check->check_value(value, check->check_value_data);
+    if (rc == 1) {
+        free(check);
+    }
+    if (!check_succeeded) {
+        print_error("ERROR: Check of parameter %s, function %s failed\n"
+                    "Expected parameter declared at "SOURCE_LOCATION_FORMAT "\n",
+                    parameter_name, function_name,
+                    global_last_parameter_location.file,
+                    global_last_parameter_location.line);
+        _fail(file, line);
+    }
 }
 ```
 
@@ -603,22 +603,22 @@ int divide(int a, int b);
 int pow2(int a);
 
 int add(int a, int b) {
-	return a + b;
+    return a + b;
 }
 
 int subtract(int a, int b) {
-	int * ret = malloc(sizeof(int));
-	*ret = a - b;
-	return *ret;
+    int * ret = malloc(sizeof(int));
+    *ret = a - b;
+    return *ret;
 }
 
 int divide(int a, int b) {
-	assert(b);
-	return a / b;
+    assert(b);
+    return a / b;
 }
 
 int pow2(int a) {
-	return multiply(a, a);
+    return multiply(a, a);
 }
 ```
 
@@ -642,45 +642,45 @@ extern int divide(int a, int b);
 extern int pow2(int a);
 
 int multiply(int a, int b) {
-	check_expected(a);
-	check_expected(b);
-	return (int)mock();
+    check_expected(a);
+    check_expected(b);
+    return (int)mock();
 }
 
 void test_add(void **state) {
-	assert_int_equal(add(5, 5), 10);
-	assert_int_equal(add(5, -5), 0);
+    assert_int_equal(add(5, 5), 10);
+    assert_int_equal(add(5, -5), 0);
 }
 
 void test_subtract(void **state) {
-	assert_int_equal(subtract(3, 3), 0);
+    assert_int_equal(subtract(3, 3), 0);
 }
 
 void test_divide(void **state) {
-	assert_int_equal(divide(10, 2), 5);
-	assert_int_equal(divide(2, 10), 0);
+    assert_int_equal(divide(10, 2), 5);
+    assert_int_equal(divide(2, 10), 0);
 }
 
 void test_divide_by_zero(void **state) {
-	expect_assert_failure(divide(10, 0));
+    expect_assert_failure(divide(10, 0));
 }
 
 void test_pow2(void **state) {
-	will_return(multiply, 9);
-	expect_value(multiply, a, 3);
-	expect_value(multiply, b, 3);
-	assert_int_equal(pow2(3), 9);
+    will_return(multiply, 9);
+    expect_value(multiply, a, 3);
+    expect_value(multiply, b, 3);
+    assert_int_equal(pow2(3), 9);
 }
 
 int main(int argc, char* argv[]) {
-	UnitTest tests[] = {
-		test_case(test_add),
-		test_case(test_subtract),
-		test_case(test_divide),
-		test_case(test_divide_by_zero),
-		test_case(test_pow2),
-	};
-	return test_runner(tests);
+    UnitTest tests[] = {
+        test_case(test_add),
+        test_case(test_subtract),
+        test_case(test_divide),
+        test_case(test_divide_by_zero),
+        test_case(test_pow2),
+    };
+    return test_runner(tests);
 }
 ```
 
