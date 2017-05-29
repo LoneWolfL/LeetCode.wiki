@@ -93,8 +93,7 @@ static void fail_if_blocks_allocated(const ListNode * const check_point, const c
     const int allocated_blocks = display_allocated_blocks(check_point); // 检查存储内存块链表内节点数量
     if (allocated_blocks) {
         free_allocated_blocks(check_point);
-        print_error("ERROR: %s leaked %d block(s)\n", test_name,
-                    allocated_blocks);
+        print_error("ERROR: %s leaked %d block(s)\n", test_name, allocated_blocks);
         exit_test(1);
     }
 }
@@ -103,31 +102,31 @@ static void fail_if_blocks_allocated(const ListNode * const check_point, const c
 单元测试执行函数run_test()的关键代码
 ``` C
 int run_test(
-    const char * const function_name,
-    const UnitTestFunction Function,
-    void ** const state,
+    const char * const function_name,           // 测试用例名
+    const UnitTestFunction Function,            // 测试用例函数
+    void ** const state,                        
     const UnitTestFunctionType function_type,
     const void* const heap_check_point
 ) {
     const ListNode * const check_point = heap_check_point ? heap_check_point : check_point_allocated_blocks();
     void *current_state = NULL;
-    int rc = 1;					// return rc;
+    int rc = 1;                                                 // 测试结果标记
     ...
     setup_test(function_name);                                  // 创建测试环境
-    global_running_test = 1;                                    // 开始测试
+    global_running_test = 1;                                    // 测试开始
     if (setjmp(global_run_test_env) == 0) {                     // 设置跳转点
         Function(state ? state : &current_state);               // 运行测试用例，进行测试
-        fail_if_leftover_values(function_name);                 // 检查是否有未使用Mock值或者参数值
+        fail_if_leftover_values(function_name);                 // Mock值和参数值使用检查
         fail_if_blocks_allocated(check_point, function_name);   // 内存泄漏检查
-        global_running_test = 0;                                // 结束测试
+        global_running_test = 0;                                // 测试结束
         print_message("%s: Test completed successfully.\n", function_name);
-        rc = 0;
+        rc = 0;                                                 // 测试成功
     }
     else {
-        global_running_test = 0;                                // 结束测试
+        global_running_test = 0;                                // 测试结束
         print_message("%s: Test failed.\n", function_name);
     }
-    teardown_test(function_name);                            // 清除测试环境
+    teardown_test(function_name);                               // 清除测试环境
     ...
     return rc;
 }
