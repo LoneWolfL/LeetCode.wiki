@@ -140,3 +140,18 @@ extern void mock_assert(const int result, const char* const expression, const ch
 #define assert(expression) mock_assert((int)(expression), #expression, __FILE__, __LINE__);
 #endif // UNIT_TESTING
 ```
+
+mock_assert()函数的代码实现
+``` C
+void mock_assert(const int result, const char* const expression, const char* const file, const int line) {
+    if (!result) {
+        // 判断是否预期触发
+        if (global_expecting_assert) {
+            longjmp(global_expect_assert_env, (int)expression);
+        } else {
+            print_error("ASSERT: %s\n", expression);
+            _fail(file, line);
+        }
+    }
+}
+```
