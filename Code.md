@@ -181,3 +181,304 @@ void assert_in_set(const void * const value, const void *values[], const size_t 
 // int值不在值集合内
 void assert_not_in_set(const void * const value, const void *values[], const size_t number_of_values, const char* const file, const int line);
 ```
+
+内存操作监测宏定义
+``` C
+#if UNIT_TESTING
+extern void* _test_malloc(const size_t size, const char* file, const int line);
+extern void* _test_calloc(const size_t number_of_elements, const size_t size,  const char* file, const int line);
+extern void _test_free(void* const ptr, const char* file, const int line);
+#define malloc(size) _test_malloc(size, __FILE__, __LINE__)
+#define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
+#define free(ptr) _test_free(ptr, __FILE__, __LINE__)
+#endif // UNIT_TESTING
+```
+
+test_malloc()函数的代码实现
+``` C
+#undef malloc
+void* test_malloc(const size_t size, const char* file, const int line) {
+    char* ptr;
+    MallocBlockInfo *block_info;
+    ListNode * const block_list = get_allocated_blocks_list();
+    const size_t allocate_size = size + (MALLOC_GUARD_SIZE * 2) + sizeof(*block_info) + MALLOC_ALIGNMENT;
+    char* const block = (char*)malloc(allocate_size);
+    assert_true(block);
+    // 计算真正需要的内存块的起始位置
+    ptr = (char*)(((size_t)block + MALLOC_GUARD_SIZE + sizeof(*block_info) + MALLOC_ALIGNMENT) & ~(MALLOC_ALIGNMENT - 1));
+    // 在内存块前后填充标志字符，初始化此内存块。
+    memset(ptr - MALLOC_GUARD_SIZE, MALLOC_GUARD_PATTERN, MALLOC_GUARD_SIZE);
+    memset(ptr + size, MALLOC_GUARD_PATTERN, MALLOC_GUARD_SIZE);
+    memset(ptr, MALLOC_ALLOC_PATTERN, size);
+    // 初始化MallocBlockInfo结构
+    block_info = (MallocBlockInfo*)(ptr - (MALLOC_GUARD_SIZE + sizeof(*block_info)));
+    set_source_location(&block_info->location, file, line);
+    block_info->allocated_size = allocate_size;
+    block_info->size = size;
+    block_info->block = block;
+    block_info->node.value = block_info;
+    // 将内存块插入存储内存块的链表
+    list_add(block_list, &block_info->node);
+    return ptr;
+}
+#define malloc test_malloc
+```
+
+test_free()函数的代码实现
+``` C
+#undef free
+void _test_free(void* const ptr, const char* file, const int line) {
+    unsigned int i;
+    char *block = (char*)ptr;
+    MallocBlockInfo *block_info;
+    _assert_true((int)ptr, "ptr", file, line);
+    block_info = (MallocBlockInfo*)(block - (MALLOC_GUARD_SIZE + sizeof(*block_info)));
+    // 内存越界检查
+    {
+        char *guards[2] = {block - MALLOC_GUARD_SIZE, block + block_info->size};
+        for (i = 0; i < ARRAY_LENGTH(guards); i++) {
+            unsigned int j;
+            char * const guard = guards[i];
+            for (j = 0; j < MALLOC_GUARD_SIZE; j++) {
+                const char diff = guard[j] - MALLOC_GUARD_PATTERN;
+                if (diff) {
+                    print_error(
+                        "Guard block of 0x%08x size=%d allocated by " SOURCE_LOCATION_FORMAT " at 0x%08x is corrupt\n",
+                        (size_t)ptr, block_info->size,
+                        block_info->location.file, block_info->location.line,
+                        (size_t)&guard[j]);
+                    _fail(file, line);
+                }
+            }
+        }
+    }
+    // 从存储内存块的链表中移除
+    list_remove(&block_info->node, NULL, NULL);
+    block = block_info->block;
+    memset(block, MALLOC_FREE_PATTERN, block_info->allocated_size);
+    // 释放该内存块的空间
+    free(block);
+}
+#define free test_free
+```
+
+will_return()函数的代码实现
+``` C
+void will_return(const char * const function_name, const char * const file, const int line, const void* const value, const int count) {
+    SymbolValue * const return_value = malloc(sizeof(*return_value));
+    assert_true(count > 0);
+    return_value->value = value;
+    set_source_location(&return_value->location, file, line);
+    add_symbol_value(&global_function_result_map_head, &function_name, 1, return_value, count);
+}
+```
+
+mock()函数的代码实现
+``` C
+void* mock(const char * const function, const char* const file, const int line) {
+    void *result;
+    // 调用get_symbol_value()获取对应的mock值
+    const int rc = get_symbol_value(&global_function_result_map_head, &function, 1, &result);
+    if (rc) {
+        // 成功获取mock值
+        SymbolValue * const symbol = result;
+        void * const value = (void*)symbol->value;
+        global_last_mock_value_location = symbol->location;
+        if (rc == 1) {
+            free(symbol);
+        }
+        return value;
+    } else {
+        // 链表中没有对应的mock值
+        print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to mock function %s\n", file, line, function);
+        if (source_location_is_set(&global_last_mock_value_location)) {
+            print_error("Previously returned mock value was declared at " SOURCE_LOCATION_FORMAT "\n",
+                        global_last_mock_value_location.file,
+                        global_last_mock_value_location.line);
+        } else {
+            print_error("There were no previously returned mock values for this test.\n");
+        }
+        exit_test(1);
+    }
+    return NULL;
+}
+```
+
+Mock Object的简单示例
+``` C
+int func() {
+    return (int)mock();
+}
+
+void test(void **state) {
+    will_return(func, 0);
+}
+```
+
+expect_*()函数集内函数的声明
+``` C
+void expect_in_set(const char* const function, const char* const parameter, const char* const file, const int line, const void *values[], const size_t number_of_values, const int count);
+void expect_not_in_set(const char* const function, const char* const parameter, const char* const file, const int line, const void *values[], const size_t number_of_values, const int count);
+
+void expect_in_range(const char* const function, const char* const parameter, const char* const file, const int line, const int minimum, const int maximum, const int count);
+void expect_not_in_range(const char* const function, const char* const parameter, const char* const file, const int line, const int minimum, const int maximum, const int count);
+void expect_value(const char* const function, const char* const parameter, const char* const file, const int line, const void* const value, const int count);
+void expect_not_value(const char* const function, const char* const parameter, const char* const file, const int line, const void* const value, const int count);
+void expect_string(const char* const function, const char* const parameter, const char* const file, const int line, const char* string, const int count);
+void expect_not_string(const char* const function, const char* const parameter, const char* const file, const int line, const char* string, const int count);
+void expect_memory(const char* const function, const char* const parameter, const char* const file, const int line, const void* const memory, const size_t size, const int count);
+void expect_not_memory(const char* const function, const char* const parameter, const char* const file, const int line, const void* const memory, const size_t size, const int count);
+void expect_any(const char* const function, const char* const parameter, const char* const file, const int line, const int count);
+```
+
+check_expected()函数的代码实现
+``` C
+void check_expected(const char * const function_name, const char * const parameter_name, const char* file, const int line, const void* value) {
+    void *result;// 存储参数检查事件
+    const char* symbols[] = {function_name, parameter_name};
+    // 获取设置的参数值，及参数检查事件
+    const int rc = get_symbol_value(&global_function_parameter_map_head, symbols, 2, &result);
+    if (!rc)
+    {
+        // 获取设置的参数值失败
+        print_error("ERROR: " SOURCE_LOCATION_FORMAT " - Could not get value to check parameter %s of function %s\n", file, line,
+                    parameter_name, function_name);
+        if (source_location_is_set(&global_last_parameter_location)) {
+            print_error("Previously declared parameter value was declared at " SOURCE_LOCATION_FORMAT "\n",
+                        global_last_parameter_location.file,
+                        global_last_parameter_location.line);
+        } else {
+            print_error("There were no previously declared parameter values for this test.\n");
+        }
+        exit_test(1);
+    }
+    // 获得设置的参数值成功
+    CheckParameterEvent * const check = (CheckParameterEvent*)result;
+    int check_succeeded;
+    global_last_parameter_location = check->location;
+    check_succeeded = check->check_value(value, check->check_value_data);
+    if (rc == 1) {
+        free(check);
+    }
+    if (!check_succeeded) {
+        print_error("ERROR: Check of parameter %s, function %s failed\n"
+                    "Expected parameter declared at "SOURCE_LOCATION_FORMAT "\n",
+                    parameter_name, function_name,
+                    global_last_parameter_location.file,
+                    global_last_parameter_location.line);
+        _fail(file, line);
+    }
+}
+```
+
+参数检查的简单示例
+``` C
+void func(type T) {
+    check_expected(T)
+    return ;
+}
+
+void test(void **state) {
+    expect_value(func, T, 0);
+}
+```
+
+数据计算函数集的代码实现
+``` C
+#include <assert.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if UNIT_TESTING
+extern void mock_assert(const int result, const char* const expression, const char * const file, const int line);
+#undef assert
+#define assert(expression) mock_assert((int)(expression), #expression, __FILE__, __LINE__);
+
+extern void* _test_malloc(const size_t size, const char* file, const int line);
+extern void* _test_calloc(const size_t number_of_elements, const size_t size,  const char* file, const int line);
+extern void _test_free(void* const ptr, const char* file, const int line);
+#define malloc(size) _test_malloc(size, __FILE__, __LINE__)
+#define calloc(num, size) _test_calloc(num, size, __FILE__, __LINE__)
+#define free(ptr) _test_free(ptr, __FILE__, __LINE__)
+#endif
+
+int add(int a, int b);
+int subtract(int a, int b);
+extern int multiply(int a, int b);
+int divide(int a, int b);
+int pow2(int a);
+
+int add(int a, int b) {
+    return a + b;
+}
+
+int subtract(int a, int b) {
+    int * ret = malloc(sizeof(int));
+    *ret = a - b;
+    return *ret;
+}
+
+int divide(int a, int b) {
+    assert(b);
+    return a / b;
+}
+
+int pow2(int a) {
+    return multiply(a, a);
+}
+```
+
+数据计算函数集的测试代码
+``` C
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+#include "cmockery.h"
+#include <stdio.h>
+
+extern int add(int a, int b);
+extern int subtract(int a, int b);
+int multiply(int a, int b);
+extern int divide(int a, int b);
+extern int pow2(int a);
+
+int multiply(int a, int b) {
+    check_expected(a);
+    check_expected(b);
+    return (int)mock();
+}
+
+void test_add(void **state) {
+    assert_int_equal(add(5, 5), 10);
+    assert_int_equal(add(5, -5), 0);
+}
+void test_subtract(void **state) {
+    assert_int_equal(subtract(3, 3), 0);
+}
+void test_divide(void **state) {
+    assert_int_equal(divide(10, 2), 5);
+    assert_int_equal(divide(2, 10), 0);
+}
+void test_divide_by_zero(void **state) {
+    expect_assert_failure(divide(10, 0));
+}
+void test_pow2(void **state) {
+    will_return(multiply, 9);
+    expect_value(multiply, a, 3);
+    expect_value(multiply, b, 3);
+    assert_int_equal(pow2(3), 9);
+}
+
+int main(int argc, char* argv[]) {
+    UnitTest tests[] = {
+        test_case(test_add),
+        test_case(test_subtract),
+        test_case(test_divide),
+        test_case(test_divide_by_zero),
+        test_case(test_pow2),
+    };
+    return test_runner(tests);
+}
+```
